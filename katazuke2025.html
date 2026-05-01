@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <!-- スマホでの拡大縮小を防ぎ、アプリのように動作させる設定 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>お片付けゲーム</title>
+    <!-- Tailwind CSS を CDN から読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* アニメーションの定義 */
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-slow {
+            animation: spin-slow 3s linear infinite;
+        }
+        
+        @keyframes confetti {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .animate-confetti {
+            animation: confetti 3s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        @keyframes bounceIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            60% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); }
+        }
+        .animate-bounce-in {
+            animation: bounceIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* 背景の床模様 */
+        .floor-pattern {
+            background-image: radial-gradient(#d97706 2px, transparent 2px);
+            background-size: 40px 40px;
+        }
+    </style>
+</head>
+<body class="bg-amber-50 overflow-hidden font-sans select-none relative h-screen w-full touch-manipulation">
+
+    <!-- 床の模様 -->
+    <div class="absolute inset-0 opacity-10 pointer-events-none floor-pattern"></div>
+
+    <!-- ヘッダーエリア -->
+    <div class="absolute top-0 left-0 w-full p-4 flex justify-between items-center z-10 bg-white/80 backdrop-blur-sm shadow-sm">
+        <h1 class="text-xl md:text-2xl font-bold text-amber-800 flex items-center gap-2">
+            📦 お片付けゲーム
+        </h1>
+        <div class="text-lg font-bold text-amber-900 bg-amber-200 px-4 py-1 rounded-full">
+            かたづけた数: <span id="score">0</span>
+        </div>
+    </div>
+
+    <!-- おもちゃ箱（飾りのエリア） -->
+    <div class="absolute bottom-4 right-4 z-0 opacity-50 pointer-events-none">
+        <div class="w-32 h-32 border-4 border-amber-800 bg-amber-900/20 rounded-lg flex items-center justify-center">
+            <span class="text-amber-800 font-bold opacity-50">おもちゃばこ</span>
+        </div>
+    </div>
+
+    <!-- プレイエリア -->
+    <div id="play-area" class="relative w-full h-full"></div>
+
+    <!-- クリア画面オーバーレイ (初期非表示) -->
+    <div id="clear-screen" class="absolute inset-0 z-50 hidden flex-col items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in">
+        <div class="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center max-w-sm w-full mx-4 text-center transform transition-all animate-bounce-in relative z-10">
+            <div class="relative mb-6 text-7xl">
+                🏆
+                <span class="absolute -top-4 -right-4 text-3xl animate-spin-slow">✨</span>
+                <span class="absolute -bottom-2 -left-4 text-2xl animate-spin-slow" style="animation-delay: 100ms;">✨</span>
+            </div>
+            
+            <h2 class="text-3xl font-extrabold text-amber-600 mb-2">
+                すばらしい！
+            </h2>
+            <p class="text-gray-600 mb-8 text-lg">
+                おへやが ピカピカに<br>なりました！
+            </p>
+            
+            <button onclick="initGame()" class="group relative px-8 py-4 bg-gradient-to-r from-green-400 to-green-500 hover:from-green-500 hover:to-green-600 text-white rounded-full font-bold text-xl shadow-lg transform transition hover:scale-105 active:scale-95 flex items-center gap-3">
+                <span class="group-hover:-rotate-180 transition-transform duration-500 inline-block">🔄</span>
+                もういっかい遊ぶ
+            </button>
+        </div>
+        
+        <!-- 紙吹雪コンテナ -->
+        <div id="confetti-container" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+    </div>
+
+    <script>
+        // ゲームの状態
+        let score = 0;
+        let remainingToys = 0;
+        const totalToys = 15; // 散らばるおもちゃの数
+
+        // おもちゃの絵文字リスト
+        const toyEmojis = ['📦', '🚗', '👻', '⭐', '🎲', '🧩', '🧸', '🎈', '🤖', '⚽', '🚂', '🚁'];
+        const confettiColors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff'];
+
+        // DOM要素の取得
+        const playArea = document.getElementById('play-area');
+        const scoreDisplay = document.getElementById('score');
+        const clearScreen = document.getElementById('clear-screen');
+        const confettiContainer = document.getElementById('confetti-container');
+
+        // ランダムな数値を生成する関数
+        const random = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+        // ゲームの初期化処理
+        function initGame() {
+            // 状態リセット
+            score = 0;
+            remainingToys = totalToys;
+            scoreDisplay.textContent = score;
+            
+            // クリア画面を隠す
+            clearScreen.classList.add('hidden');
+            clearScreen.classList.remove('flex');
+            
+            // プレイエリアと紙吹雪を空にする
+            playArea.innerHTML = '';
+            confettiContainer.innerHTML = '';
+
+            // おもちゃを画面内に生成して配置
+            for (let i = 0; i < totalToys; i++) {
+                const emoji = toyEmojis[random(0, toyEmojis.length - 1)];
+                // 画面端に行き過ぎないように 10% 〜 80% の間に配置
+                const top = random(10, 80);
+                const left = random(10, 80);
+                const rotation = random(0, 360);
+                const scale = random(80, 150) / 100;
+
+                const toyBtn = document.createElement('button');
+                // Tailwindクラスを利用してスタイル設定
+                toyBtn.className = 'absolute cursor-pointer transition-all duration-300 ease-out outline-none touch-manipulation hover:scale-110 active:scale-95 filter drop-shadow-lg';
+                toyBtn.style.top = `${top}%`;
+                toyBtn.style.left = `${left}%`;
+                toyBtn.style.transform = `rotate(${rotation}deg) scale(${scale})`;
+                toyBtn.style.fontSize = '4rem'; // 絵文字のサイズ
+                toyBtn.style.lineHeight = '1';
+                toyBtn.textContent = emoji;
+
+                // クリック（タップ）した時のイベント
+                toyBtn.onclick = () => handleToyClick(toyBtn, rotation);
+
+                playArea.appendChild(toyBtn);
+            }
+        }
+
+        // おもちゃをクリックした時の処理
+        function handleToyClick(btn, initialRotation) {
+            // 連打防止
+            if (btn.disabled) return;
+            btn.disabled = true;
+
+            // 消えるアニメーション (少し大きくなって透明になり、回転する)
+            btn.style.transform = `rotate(${initialRotation + 180}deg) scale(1.5)`;
+            btn.style.opacity = '0';
+            btn.style.pointerEvents = 'none';
+
+            // スコアを増やす
+            score++;
+            scoreDisplay.textContent = score;
+            remainingToys--;
+
+            // アニメーション完了後 (300ms後) に要素を削除
+            setTimeout(() => {
+                btn.remove();
+                
+                // 全部片付けたらクリア！
+                if (remainingToys === 0) {
+                    handleClear();
+                }
+            }, 300);
+        }
+
+        // クリア時の演出処理
+        function handleClear() {
+            // クリア画面を表示
+            clearScreen.classList.remove('hidden');
+            clearScreen.classList.add('flex');
+            
+            // 紙吹雪をたくさん降らせる
+            for (let i = 0; i < 30; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'absolute animate-confetti';
+                confetti.style.left = `${random(0, 100)}%`;
+                confetti.style.top = `-10%`;
+                confetti.style.backgroundColor = confettiColors[random(0, confettiColors.length - 1)];
+                confetti.style.width = `${random(8, 15)}px`;
+                confetti.style.height = `${random(8, 15)}px`;
+                confetti.style.animationDelay = `${random(0, 2000)}ms`;
+                confetti.style.animationDuration = `${random(2000, 4000)}ms`;
+                confettiContainer.appendChild(confetti);
+            }
+        }
+
+        // ページが読み込まれたらゲームスタート
+        window.onload = initGame;
+    </script>
+</body>
+</html>

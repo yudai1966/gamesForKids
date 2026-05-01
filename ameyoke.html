@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>雨よけゲーム</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: #1a202c;
+      /* スマホでのスワイプによる更新やスクロールを無効化 */
+      touch-action: none; 
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      /* テキスト選択を無効化 */
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    #ui-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none; /* UIレイヤー全体はクリックをすり抜けさせる */
+    }
+    .interactive {
+      pointer-events: auto; /* ボタン等のインタラクティブな要素はクリックを受け付ける */
+    }
+    /* 画面がフラッシュするアニメーション */
+    @keyframes damageFlash {
+      0% { background-color: rgba(255, 0, 0, 0.4); }
+      100% { background-color: transparent; }
+    }
+    .flash-damage { animation: damageFlash 0.3s ease-out; }
+    
+    @keyframes healFlash {
+      0% { background-color: rgba(0, 255, 0, 0.3); }
+      100% { background-color: transparent; }
+    }
+    .flash-heal { animation: healFlash 0.3s ease-out; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  
+  <!-- ゲーム画面を覆うフラッシュエフェクト用レイヤー -->
+  <div id="flashLayer" class="absolute inset-0 pointer-events-none"></div>
+
+  <!-- UIレイヤー -->
+  <div id="ui-layer" class="flex flex-col justify-between p-4 md:p-8">
+    <!-- ヘッダーUI -->
+    <div class="flex justify-between text-white text-2xl md:text-4xl font-bold drop-shadow-md">
+      <div id="timeDisplay" class="hidden drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">TIME: 30</div>
+      <div id="lifeDisplay" class="hidden drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)] tracking-widest">❤️❤️❤️</div>
+    </div>
+    
+    <!-- スタート画面 -->
+    <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-center interactive bg-slate-900/80 backdrop-blur-sm transition-opacity duration-300">
+      <div class="text-7xl mb-4">☔️</div>
+      <h1 class="text-4xl md:text-6xl text-white font-black mb-6 drop-shadow-lg text-center tracking-wider">雨よけゲーム</h1>
+      <div class="bg-slate-800/80 p-6 rounded-2xl mb-10 max-w-sm md:max-w-md w-[90%] shadow-2xl border border-slate-600">
+        <ul class="text-slate-200 text-lg md:text-xl space-y-3 leading-relaxed">
+          <li class="flex items-center"><span class="text-2xl mr-2">👉</span> 画面をタップすると人がそこへ動きます</li>
+          <li class="flex items-center"><span class="text-2xl mr-2">💧</span> 雨粒に当たるとライフが減ります</li>
+          <li class="flex items-center">
+            <!-- CSSで作った緑の雨粒アイコン -->
+            <div class="w-6 h-6 mr-2 flex items-center justify-center relative -translate-y-0.5">
+              <div class="w-5 h-5 bg-green-500 shadow-sm" style="border-radius: 50% 50% 50% 0; transform: rotate(-45deg);"></div>
+              <span class="absolute text-white font-bold text-[10px]">+</span>
+            </div>
+            薬（緑の雨粒）を取るとライフが回復します
+          </li>
+          <li class="flex items-center"><span class="text-2xl mr-2">⏱️</span> 30秒間耐え抜けばクリア！</li>
+        </ul>
+      </div>
+      <button id="startBtn" class="bg-blue-500 hover:bg-blue-400 active:bg-blue-600 text-white font-bold py-4 px-12 rounded-full shadow-[0_0_15px_rgba(59,130,246,0.5)] text-2xl transition transform hover:scale-105 active:scale-95">START</button>
+    </div>
+
+    <!-- ゲームオーバー画面 -->
+    <div id="gameOverScreen" class="absolute inset-0 flex flex-col items-center justify-center interactive bg-red-950/80 backdrop-blur-sm hidden transition-opacity duration-300">
+      <div class="text-7xl mb-4">💀</div>
+      <h1 class="text-5xl md:text-7xl text-white font-black mb-8 drop-shadow-lg text-center tracking-widest text-red-500">GAME OVER</h1>
+      <p class="text-red-200 text-xl mb-10 text-center">雨に打たれて風邪をひいてしまった...</p>
+      <button id="retryBtnGameOver" class="bg-white hover:bg-slate-200 active:bg-slate-300 text-red-700 font-bold py-4 px-12 rounded-full shadow-xl text-xl transition transform hover:scale-105 active:scale-95">リトライ</button>
+    </div>
+
+    <!-- クリア画面 -->
+    <div id="clearScreen" class="absolute inset-0 flex flex-col items-center justify-center interactive bg-green-900/80 backdrop-blur-sm hidden transition-opacity duration-300">
+      <div class="text-7xl mb-4">☀️</div>
+      <h1 class="text-5xl md:text-7xl text-white font-black mb-8 drop-shadow-lg text-center tracking-widest text-yellow-300">CLEAR!!</h1>
+      <p class="text-green-100 text-2xl mb-10 font-bold">雨をよけきった！</p>
+      <button id="retryBtnClear" class="bg-white hover:bg-slate-200 active:bg-slate-300 text-green-700 font-bold py-4 px-12 rounded-full shadow-xl text-xl transition transform hover:scale-105 active:scale-95">もう一度プレイ</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // UI要素の取得
+    const timeDisplay = document.getElementById('timeDisplay');
+    const lifeDisplay = document.getElementById('lifeDisplay');
+    const startScreen = document.getElementById('startScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const clearScreen = document.getElementById('clearScreen');
+    const startBtn = document.getElementById('startBtn');
+    const retryBtnGameOver = document.getElementById('retryBtnGameOver');
+    const retryBtnClear = document.getElementById('retryBtnClear');
+    const flashLayer = document.getElementById('flashLayer');
+
+    // ゲーム状態
+    let gameState = 'start'; // 'start', 'playing', 'gameover', 'clear'
+    let animationId;
+    let lastTime = 0;
+
+    // ゲーム設定
+    const MAX_TIME = 30; // 制限時間(秒)
+    const MAX_LIFE = 3;  // 最大ライフ
+    let currentTime = MAX_TIME;
+    let life = MAX_LIFE;
+
+    // 生成タイマー
+    let rainSpawnTimer = 0;
+    let medicineSpawnTimer = 0;
+
+    // エンティティを格納する配列
+    let player;
+    let raindrops = [];
+    let medicines = [];
+
+    // 入力状態
+    let pointerX = window.innerWidth / 2;
+    let isPointerDown = false;
+
+    // キャンバスのリサイズ処理
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      if (player) {
+        // 画面下部に配置
+        player.y = canvas.height - player.height - (canvas.height * 0.05);
+      }
+    }
+    window.addEventListener('resize', resize);
+
+    // プレイヤークラス
+    class Player {
+      constructor() {
+        // 画面サイズに応じてキャラクターのサイズを決定
+        this.size = Math.min(canvas.width, canvas.height) * 0.12;
+        if (this.size < 50) this.size = 50;
+        if (this.size > 100) this.size = 100;
+        
+        this.width = this.size;
+        this.height = this.size;
+        this.x = canvas.width / 2;
+        this.y = canvas.height - this.height - (canvas.height * 0.05);
+        this.targetX = this.x;
+        
+        // 移動速度
+        this.speed = canvas.width * 0.015;
+        if (this.speed < 5) this.speed = 5;
+        if (this.speed > 15) this.speed = 15;
+        
+        this.emoji = '🧍';
+        this.isMoving = false;
+      }
+
+      update() {
+        if (isPointerDown) {
+          this.targetX = pointerX;
+        }
+        
+        // ターゲット座標に向かって移動
+        const dx = this.targetX - this.x;
+        if (Math.abs(dx) > this.speed) {
+          this.x += Math.sign(dx) * this.speed;
+          this.isMoving = true;
+        } else {
+          this.x = this.targetX;
+          this.isMoving = false;
+        }
+
+        // 画面外に出ないように制限
+        if (this.x < this.width / 2) this.x = this.width / 2;
+        if (this.x > canvas.width - this.width / 2) this.x = canvas.width - this.width / 2;
+      }
+
+      draw(ctx) {
+        ctx.font = `${this.height}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        
+        // 影をつけて視認性を高める
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+        ctx.shadowOffsetY = 5;
+        ctx.shadowBlur = 5;
+        
+        // 移動中は少し傾ける（簡易的なアニメーション）
+        ctx.save();
+        ctx.translate(this.x, this.y + this.height);
+        if (this.isMoving) {
+          const tilt = Math.sin(Date.now() / 100) * 0.1;
+          ctx.rotate(tilt);
+        }
+        
+        ctx.fillText(this.emoji, 0, 0);
+        ctx.restore();
+        
+        // 影のリセット
+        ctx.shadowColor = 'transparent';
+      }
+    }
+
+    // 落下物のベースクラス
+    class FallingObject {
+      constructor(emoji, sizeRatio, speedRatio, isHarmful) {
+        this.size = Math.min(canvas.width, canvas.height) * sizeRatio;
+        if (this.size < 25) this.size = 25;
+        
+        // 初期位置を画面の上部ランダムなX座標に
+        this.x = Math.random() * (canvas.width - this.size) + this.size / 2;
+        this.y = -this.size;
+        
+        // 落下速度（基準速度 × 乱数で少しばらつきを持たせる）
+        this.speed = canvas.height * speedRatio * (0.8 + Math.random() * 0.5);
+        this.emoji = emoji;
+        this.isHarmful = isHarmful;
+        this.markedForDeletion = false;
+      }
+
+      update(deltaTime) {
+        // フレームレート非依存の移動計算
+        const timeScale = deltaTime / 16.66; // 60FPS基準
+        this.y += this.speed * timeScale;
+        
+        // 画面下部へ消えたら削除フラグを立てる
+        if (this.y > canvas.height + this.size) {
+          this.markedForDeletion = true;
+        }
+      }
+
+      draw(ctx) {
+        ctx.font = `${this.size}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+        ctx.shadowOffsetY = 2;
+        ctx.shadowBlur = 4;
+        
+        ctx.fillText(this.emoji, this.x, this.y);
+        
+        ctx.shadowColor = 'transparent';
+      }
+    }
+
+    // 雨粒クラス
+    class Raindrop extends FallingObject {
+      constructor() {
+        // サイズ小さめ、速度速め、ダメージあり
+        super('💧', 0.05, 0.008, true);
+      }
+    }
+
+    // 薬（緑の雨粒）クラス
+    class Medicine extends FallingObject {
+      constructor() {
+        // 絵文字は使わず、Canvasで直接描画するため空文字を渡す
+        super('', 0.07, 0.005, false);
+      }
+
+      draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        
+        // ドロップシャドウ
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+        ctx.shadowOffsetY = 2;
+        ctx.shadowBlur = 4;
+
+        // --- 緑のしずくを描画 ---
+        const r = this.size * 0.4; // オブジェクトサイズに応じた半径
+        ctx.beginPath();
+        // 下半分の半円
+        ctx.arc(0, r * 0.2, r, 0, Math.PI, false);
+        // 上の尖った部分への線
+        ctx.lineTo(0, -r * 1.5);
+        ctx.closePath();
+        
+        ctx.fillStyle = '#22c55e'; // Tailwindのgreen-500
+        ctx.fill();
+
+        // --- 薬の十字マークを描画 ---
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'transparent'; // 十字には影をつけない
+        const w = r * 0.3; // 十字の太さ
+        const h = r * 0.9; // 十字の長さ
+        
+        // 縦棒
+        ctx.fillRect(-w/2, r * 0.2 - h/2, w, h);
+        // 横棒
+        ctx.fillRect(-h/2, r * 0.2 - w/2, h, w);
+
+        ctx.restore();
+      }
+    }
+
+    // 入力イベントのハンドラー
+    function handlePointerDown(e) {
+      if (gameState !== 'playing') return;
+      
+      // ボタン等のクリック時はキャンバス側の処理をしない
+      if(e.target.closest('.interactive')) return;
+      
+      const touch = e.touches ? e.touches[0] : e;
+      pointerX = touch.clientX;
+      isPointerDown = true;
+    }
+
+    function handlePointerMove(e) {
+      if (!isPointerDown || gameState !== 'playing') return;
+      // スクロールを防止
+      if(e.cancelable) e.preventDefault(); 
+      
+      const touch = e.touches ? e.touches[0] : e;
+      pointerX = touch.clientX;
+    }
+
+    function handlePointerUp() {
+      isPointerDown = false;
+    }
+
+    // PC・マウス用イベント
+    canvas.addEventListener('mousedown', handlePointerDown);
+    canvas.addEventListener('mousemove', handlePointerMove);
+    window.addEventListener('mouseup', handlePointerUp);
+
+    // スマホ・タッチ用イベント
+    canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+    canvas.addEventListener('touchmove', handlePointerMove, { passive: false });
+    window.addEventListener('touchend', handlePointerUp);
+    window.addEventListener('touchcancel', handlePointerUp);
+
+    // 当たり判定（円ベースの簡易判定）
+    function checkCollision(player, object) {
+      // プレイヤーの中心付近を計算
+      const px = player.x;
+      const py = player.y + player.height * 0.4;
+      
+      const dx = px - object.x;
+      const dy = py - object.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      
+      // 当たり判定を少し小さくして、かすった程度では当たらないようにする
+      const hitRadius = (player.width * 0.3) + (object.size * 0.35);
+      return distance < hitRadius;
+    }
+
+    // エフェクトの再生
+    function triggerFlash(type) {
+      flashLayer.className = 'absolute inset-0 pointer-events-none';
+      // アニメーションを再スタートさせるために一旦リフローさせる
+      void flashLayer.offsetWidth; 
+      if (type === 'damage') {
+        flashLayer.classList.add('flash-damage');
+      } else if (type === 'heal') {
+        flashLayer.classList.add('flash-heal');
+      }
+    }
+
+    // UIの更新
+    function updateUI() {
+      // 時間の表示 (小数点切り上げ)
+      timeDisplay.innerText = `TIME: ${Math.ceil(currentTime)}`;
+      
+      // ライフの表示 (ハートの絵文字)
+      let hearts = '';
+      for(let i = 0; i < MAX_LIFE; i++) {
+        hearts += i < life ? '❤️' : '🖤';
+      }
+      lifeDisplay.innerText = hearts;
+
+      // ピンチの時はライフ表示を揺らす
+      if (life === 1) {
+        lifeDisplay.classList.add('animate-pulse');
+      } else {
+        lifeDisplay.classList.remove('animate-pulse');
+      }
+    }
+
+    // ゲーム開始処理
+    function initGame() {
+      resize();
+      player = new Player();
+      raindrops = [];
+      medicines = [];
+      life = MAX_LIFE;
+      currentTime = MAX_TIME;
+      gameState = 'playing';
+      isPointerDown = false;
+      rainSpawnTimer = 0;
+      medicineSpawnTimer = 0;
+      
+      // UIの切り替え
+      timeDisplay.classList.remove('hidden');
+      lifeDisplay.classList.remove('hidden');
+      startScreen.classList.add('hidden');
+      gameOverScreen.classList.add('hidden');
+      clearScreen.classList.add('hidden');
+      
+      updateUI();
+      lastTime = performance.now();
+      
+      if (animationId) cancelAnimationFrame(animationId);
+      animationId = requestAnimationFrame(gameLoop);
+    }
+
+    // メインのゲームループ
+    function gameLoop(timestamp) {
+      if (gameState !== 'playing') return;
+
+      const deltaTime = timestamp - lastTime;
+      lastTime = timestamp;
+
+      // --- 描画処理：背景 ---
+      // 雨の日っぽいグラデーション
+      const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      gradient.addColorStop(0, '#2d3748'); // 上部：暗い青灰色
+      gradient.addColorStop(1, '#718096'); // 下部：少し明るい灰色
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      // 地面を描画
+      const groundHeight = canvas.height * 0.05;
+      ctx.fillStyle = '#2f855a'; // 緑色
+      ctx.fillRect(0, canvas.height - groundHeight, canvas.width, groundHeight);
+      // 地面の模様
+      ctx.fillStyle = '#276749';
+      ctx.fillRect(0, canvas.height - groundHeight, canvas.width, 5);
+
+      // --- 更新処理 ---
+      // 時間の減少
+      currentTime -= deltaTime / 1000;
+      if (currentTime <= 0) {
+        currentTime = 0;
+        gameClear();
+      }
+      updateUI();
+
+      // オブジェクトの生成ロジック
+      rainSpawnTimer += deltaTime;
+      medicineSpawnTimer += deltaTime;
+
+      // 雨粒は時間が経つにつれて生成間隔が短くなる（難易度アップ）
+      const rainInterval = 250 - (1 - currentTime / MAX_TIME) * 150; 
+      if (rainSpawnTimer > rainInterval) {
+        raindrops.push(new Raindrop());
+        // 一度に2個降る確率を少し追加
+        if(Math.random() < 0.2) raindrops.push(new Raindrop());
+        rainSpawnTimer = 0;
+      }
+      
+      // 薬は数秒に1回、確率で出現
+      if (medicineSpawnTimer > 3000) {
+        if (Math.random() < 0.5) { // 50%の確率
+          medicines.push(new Medicine());
+        }
+        medicineSpawnTimer = 0;
+      }
+
+      // プレイヤーの更新と描画
+      player.update();
+      player.draw(ctx);
+
+      // すべての落下物の更新と描画、および当たり判定
+      const allObjects = [...raindrops, ...medicines];
+      allObjects.forEach(obj => {
+        obj.update(deltaTime);
+        obj.draw(ctx);
+        
+        // 当たり判定チェック
+        if (!obj.markedForDeletion && checkCollision(player, obj)) {
+          obj.markedForDeletion = true; // 当たったら消える
+          
+          if (obj.isHarmful) {
+            // ダメージ処理
+            triggerFlash('damage');
+            life--;
+            if (life <= 0) {
+              gameOver();
+            }
+          } else {
+            // 回復処理
+            if (life < MAX_LIFE) {
+              life++;
+              triggerFlash('heal');
+            }
+          }
+          updateUI();
+        }
+      });
+
+      // 画面外に出た、または取得されたオブジェクトを配列から削除
+      raindrops = raindrops.filter(r => !r.markedForDeletion);
+      medicines = medicines.filter(m => !m.markedForDeletion);
+
+      // 次のフレームを要求
+      if (gameState === 'playing') {
+        animationId = requestAnimationFrame(gameLoop);
+      }
+    }
+
+    // ゲームオーバー処理
+    function gameOver() {
+      gameState = 'gameover';
+      gameOverScreen.classList.remove('hidden');
+    }
+
+    // ゲームクリア処理
+    function gameClear() {
+      gameState = 'clear';
+      clearScreen.classList.remove('hidden');
+    }
+
+    // スタート画面用の待機アニメーション
+    function idleLoop(timestamp) {
+      if (gameState !== 'start') return;
+      
+      const deltaTime = timestamp - lastTime;
+      lastTime = timestamp;
+      
+      // 背景
+      ctx.fillStyle = '#1a202c';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      // 背景で少しだけ雨を降らせる
+      if (Math.random() < 0.05) raindrops.push(new Raindrop());
+      
+      raindrops.forEach(r => {
+        r.update(deltaTime);
+        r.draw(ctx);
+      });
+      raindrops = raindrops.filter(r => !r.markedForDeletion);
+      
+      animationId = requestAnimationFrame(idleLoop);
+    }
+
+    // 初期化とイベントリスナーの登録
+    resize();
+    startBtn.addEventListener('click', initGame);
+    retryBtnGameOver.addEventListener('click', initGame);
+    retryBtnClear.addEventListener('click', initGame);
+
+    // 最初の待機画面アニメーションを開始
+    lastTime = performance.now();
+    animationId = requestAnimationFrame(idleLoop);
+  </script>
+</body>
+</html>

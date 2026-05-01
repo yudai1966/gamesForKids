@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>楽器の音当てゲーム</title>
+  <!-- Tailwind CSS を CDN から読み込み -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body id="app-body" class="min-h-screen transition-colors duration-500 flex flex-col items-center justify-center p-4 font-sans text-gray-800">
+
+  <script>
+    // --- Web Audio API を使った音の生成 ---
+    let audioCtx = null;
+
+    const initAudio = () => {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    };
+
+    const playPiano = () => {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      
+      const playNote = (freq, startTime) => {
+        const osc = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, startTime);
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(freq, startTime);
+        
+        gain.gain.setValueAtTime(0, startTime);
+        gain.gain.linearRampToValueAtTime(0.3, startTime + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 1.5);
+        
+        osc.connect(gain);
+        osc2.connect(gain);
+        gain.connect(audioCtx.destination);
+        
+        osc.start(startTime);
+        osc2.start(startTime);
+        osc.stop(startTime + 1.5);
+        osc2.stop(startTime + 1.5);
+      };
+      
+      playNote(261.63, t); // C4
+      playNote(329.63, t); // E4
+      playNote(392.00, t); // G4
+    };
+
+    const playTriangle = () => {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(4000, t); 
+      
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.5, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 2.5);
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      osc.start(t);
+      osc.stop(t + 2.5);
+    };
+
+    const playCastanet = () => {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      
+      const playClick = (time) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(1000, time);
+        osc.frequency.exponentialRampToValueAtTime(100, time + 0.05);
+        
+        const bpf = audioCtx.createBiquadFilter();
+        bpf.type = 'bandpass';
+        bpf.frequency.value = 2000;
+        bpf.Q.value = 1;
+
+        gain.gain.setValueAtTime(0, time);
+        gain.gain.linearRampToValueAtTime(1.5, time + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+        
+        osc.connect(bpf);
+        bpf.connect(gain);
+        gain.connect(audioCtx.destination);
+        
+        osc.start(time);
+        osc.stop(time + 0.05);
+      };
+      
+      playClick(t);
+      playClick(t + 0.15);
+    };
+
+    const playDrum = () => {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(120, t);
+      osc.frequency.exponentialRampToValueAtTime(40, t + 0.2);
+      
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(1, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.3);
+
+      const bufferSize = audioCtx.sampleRate * 0.1;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+      
+      const noiseFilter = audioCtx.createBiquadFilter();
+      noiseFilter.type = 'lowpass';
+      noiseFilter.frequency.value = 800;
+      
+      const noiseGain = audioCtx.createGain();
+      noiseGain.gain.setValueAtTime(0.8, t);
+      noiseGain.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+      
+      noise.connect(noiseFilter);
+      noiseFilter.connect(noiseGain);
+      noiseGain.connect(audioCtx.destination);
+      noise.start(t);
+    };
+
+    // --- SVGアイコン ---
+    const svgs = {
+      piano: `
+        <svg viewBox="0 0 100 100" class="w-20 h-20 mb-3 drop-shadow-sm">
+          <rect x="10" y="25" width="80" height="50" rx="4" fill="#f8fafc" stroke="#334155" stroke-width="4"/>
+          <line x1="30" y1="25" x2="30" y2="75" stroke="#334155" stroke-width="4"/>
+          <line x1="50" y1="25" x2="50" y2="75" stroke="#334155" stroke-width="4"/>
+          <line x1="70" y1="25" x2="70" y2="75" stroke="#334155" stroke-width="4"/>
+          <rect x="23" y="25" width="14" height="28" fill="#334155"/>
+          <rect x="43" y="25" width="14" height="28" fill="#334155"/>
+          <rect x="63" y="25" width="14" height="28" fill="#334155"/>
+        </svg>`,
+      triangle: `
+        <svg viewBox="0 0 100 100" class="w-20 h-20 mb-3 drop-shadow-sm" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 50 20 L 80 75 L 20 75 Z" stroke="#94a3b8" stroke-width="6"/>
+          <line x1="70" y1="20" x2="90" y2="45" stroke="#475569" stroke-width="6"/>
+        </svg>`,
+      castanet: `
+        <svg viewBox="0 0 100 100" class="w-20 h-20 mb-3 drop-shadow-sm">
+          <circle cx="45" cy="55" r="25" fill="#d97706" stroke="#92400e" stroke-width="4"/>
+          <circle cx="55" cy="45" r="25" fill="#b45309" stroke="#78350f" stroke-width="4"/>
+          <path d="M 25 45 Q 50 50 70 30" stroke="#78350f" stroke-width="4" fill="none" stroke-linecap="round"/>
+        </svg>`,
+      drum: `
+        <svg viewBox="0 0 100 100" class="w-20 h-20 mb-3 drop-shadow-sm">
+          <ellipse cx="50" cy="35" rx="35" ry="15" fill="#fef08a" stroke="#ca8a04" stroke-width="4"/>
+          <path d="M 15 35 L 15 65 A 35 15 0 0 0 85 65 L 85 35" fill="#ef4444" stroke="#b91c1c" stroke-width="4"/>
+          <line x1="25" y1="10" x2="40" y2="30" stroke="#d97706" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="23" cy="8" r="5" fill="#d97706"/>
+          <line x1="75" y1="10" x2="60" y2="30" stroke="#d97706" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="77" cy="8" r="5" fill="#d97706"/>
+        </svg>`,
+      check: `
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>`,
+      speaker: `
+        <svg viewBox="0 0 24 24" width="64" height="64" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" class="animate-bounce text-blue-500 drop-shadow-md">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="#60a5fa" stroke="#2563eb" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" stroke="#3b82f6"/>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" stroke="#3b82f6"/>
+        </svg>`
+    };
+
+    const INSTRUMENTS = [
+      { id: 'piano', name: 'ピアノ', svg: svgs.piano, play: playPiano },
+      { id: 'triangle', name: 'トライアングル', svg: svgs.triangle, play: playTriangle },
+      { id: 'castanet', name: 'カスタネット', svg: svgs.castanet, play: playCastanet },
+      { id: 'drum', name: '太鼓', svg: svgs.drum, play: playDrum },
+    ];
+
+    // --- ゲームのステート ---
+    let gameState = 'idle'; 
+    let targetIds = [];
+    let selectedIds = [];
+    let numTargets = 2;
+    let message = '楽器の音当てゲーム！';
+    let isCorrect = false;
+
+    // --- ロジック ---
+    const setNumTargets = (num) => {
+      numTargets = num;
+      render();
+    };
+
+    const startGame = async () => {
+      initAudio();
+      selectedIds = [];
+      isCorrect = false;
+      gameState = 'playing';
+      message = 'よ〜く聴いてね...';
+      render();
+      
+      const arr = [...INSTRUMENTS];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      targetIds = arr.slice(0, numTargets).map(inst => inst.id);
+      
+      await new Promise(r => setTimeout(r, 800));
+      
+      for (let i = 0; i < targetIds.length; i++) {
+        const inst = INSTRUMENTS.find(x => x.id === targetIds[i]);
+        inst.play();
+        await new Promise(r => setTimeout(r, 1500));
+      }
+      
+      gameState = 'guessing';
+      message = 'どの楽器が鳴ったかな？';
+      render();
+    };
+
+    const handleInstrumentClick = (id) => {
+      initAudio();
+      
+      if (gameState === 'idle' || gameState === 'result') {
+        const inst = INSTRUMENTS.find(i => i.id === id);
+        inst.play();
+      } else if (gameState === 'guessing') {
+        if (selectedIds.includes(id)) {
+          selectedIds = selectedIds.filter(x => x !== id);
+        } else {
+          selectedIds.push(id);
+        }
+        render();
+      }
+    };
+
+    const checkAnswer = () => {
+      const correct = targetIds.length === selectedIds.length && targetIds.every(id => selectedIds.includes(id));
+      
+      isCorrect = correct;
+      if (correct) {
+        message = '🎉 大正解！ 🎉';
+      } else {
+        const targetNames = targetIds.map(id => INSTRUMENTS.find(i => i.id === id).name).join('と');
+        message = `ざんねん… 正解は「${targetNames}」でした！`;
+      }
+      gameState = 'result';
+      render();
+    };
+
+    const resetGame = () => {
+      gameState = 'idle';
+      message = '楽器の音当てゲーム！';
+      selectedIds = [];
+      targetIds = [];
+      render();
+    };
+
+    // --- UIの描画 ---
+    const render = () => {
+      const appBody = document.getElementById('app-body');
+      
+      // 背景色の設定
+      let bgClass = 'bg-yellow-50';
+      if (gameState === 'result') {
+        bgClass = isCorrect ? 'bg-green-100' : 'bg-red-50';
+      } else if (gameState === 'playing') {
+        bgClass = 'bg-blue-50';
+      }
+      
+      // ボディのクラス更新
+      appBody.className = `min-h-screen ${bgClass} transition-colors duration-500 flex flex-col items-center justify-center p-4 font-sans text-gray-800`;
+
+      // HTMLの組み立て
+      let html = `
+        <h1 class="text-2xl md:text-3xl font-bold text-blue-600 mb-6 drop-shadow-sm text-center">
+          🎵 楽器の音当てゲーム 🎵
+        </h1>
+        
+        <div class="bg-white px-6 py-4 rounded-full shadow-md mb-8 border-4 border-white min-w-[280px] max-w-md text-center">
+          <p class="text-xl md:text-2xl font-bold text-gray-700">${message}</p>
+        </div>
+        
+        <div class="h-20 mb-4 flex justify-center items-center">
+          ${gameState === 'playing' ? svgs.speaker : ''}
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 w-full max-w-md mb-8">
+      `;
+
+      INSTRUMENTS.forEach(inst => {
+        const isSelected = selectedIds.includes(inst.id);
+        const isPlaying = gameState === 'playing';
+        
+        const baseClasses = "relative bg-white rounded-3xl shadow-md p-6 flex flex-col items-center justify-center transition-all duration-200 select-none";
+        const stateClasses = isPlaying ? "opacity-60 cursor-default" : "cursor-pointer hover:scale-105 active:scale-95";
+        const selectedClasses = isSelected && gameState === 'guessing' ? "ring-4 ring-green-500 bg-green-50" : "ring-2 ring-transparent";
+        
+        html += `
+          <div 
+            onclick="handleInstrumentClick('${inst.id}')"
+            class="${baseClasses} ${stateClasses} ${selectedClasses}"
+          >
+            ${inst.svg}
+            <span class="font-bold text-lg text-gray-700">${inst.name}</span>
+            ${isSelected && gameState === 'guessing' ? `
+              <div class="absolute top-3 right-3 bg-green-500 text-white rounded-full p-1 shadow-sm animate-bounce">
+                ${svgs.check}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      });
+
+      html += `</div><div class="flex flex-col items-center w-full max-w-md space-y-4">`;
+
+      if (gameState === 'idle') {
+        html += `
+          <div class="w-full bg-white p-6 rounded-3xl shadow-md flex flex-col items-center">
+            <div class="flex items-center space-x-4 mb-6">
+              <span class="font-bold text-gray-600">鳴る音の数:</span>
+              ${[2, 3, 4].map(num => `
+                <button
+                  onclick="setNumTargets(${num})"
+                  class="w-12 h-12 rounded-full font-bold text-lg transition-colors ${numTargets === num ? 'bg-blue-500 text-white shadow-inner' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}"
+                >${num}</button>
+              `).join('')}
+            </div>
+            <button 
+              onclick="startGame()"
+              class="w-full bg-blue-500 hover:bg-blue-600 text-white text-2xl font-bold py-4 rounded-full shadow-lg transition-transform active:scale-95"
+            >
+              スタート！
+            </button>
+            <p class="text-gray-400 text-sm mt-4 text-center font-medium">
+              💡 アイコンをタップすると音を確かめられるよ！
+            </p>
+          </div>
+        `;
+      } else if (gameState === 'guessing') {
+        const btnClasses = selectedIds.length > 0 
+          ? 'bg-green-500 hover:bg-green-600 active:scale-95' 
+          : 'bg-gray-300 cursor-not-allowed opacity-70';
+          
+        html += `
+          <button 
+            onclick="checkAnswer()"
+            ${selectedIds.length === 0 ? 'disabled' : ''}
+            class="w-full text-white text-2xl font-bold py-4 rounded-full shadow-lg transition-all ${btnClasses}"
+          >
+            解答する
+          </button>
+        `;
+      } else if (gameState === 'result') {
+        html += `
+          <button 
+            onclick="resetGame()"
+            class="w-full bg-orange-500 hover:bg-orange-600 text-white text-2xl font-bold py-4 rounded-full shadow-lg transition-transform active:scale-95"
+          >
+            もう一度遊ぶ
+          </button>
+        `;
+      }
+
+      html += `</div>`;
+      
+      appBody.innerHTML = html;
+    };
+
+    // 初期描画
+    render();
+
+  </script>
+</body>
+</html>		

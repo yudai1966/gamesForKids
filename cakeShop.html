@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>かわいいケーキやさん</title>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #ffeaa7;
+      background-image: radial-gradient(#fdcb6e 2px, transparent 2px);
+      background-size: 30px 30px;
+      font-family: 'Zen Maru Gothic', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      touch-action: none; /* スワイプによるスクロール防止 */
+      overflow: hidden;
+    }
+
+    #game-container {
+      width: 100vw;
+      height: 100vh;
+      max-width: 800px;
+      max-height: 600px;
+      background-color: #fff;
+      position: relative;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    /* モバイルなどの画面幅に合わせてアスペクト比を保つ */
+    @media (max-width: 800px) {
+      #game-container {
+        border-radius: 0;
+      }
+    }
+
+    .screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      background-color: #fff;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    button {
+      background-color: #ff7675;
+      color: white;
+      border: none;
+      padding: 15px 40px;
+      font-size: 28px;
+      font-family: 'Zen Maru Gothic', sans-serif;
+      font-weight: bold;
+      border-radius: 40px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #d63031;
+      transition: all 0.1s;
+      outline: none;
+    }
+
+    button:active {
+      transform: translateY(6px);
+      box-shadow: none;
+    }
+
+    /* タイトル画面 */
+    #title-screen {
+      background-color: #fab1a0;
+    }
+    .title-text {
+      color: #fff;
+      font-size: 56px;
+      text-shadow: 4px 4px 0 #d63031;
+      margin-bottom: 20px;
+      line-height: 1.2;
+    }
+    .subtitle-text {
+      font-size: 24px;
+      color: #fff;
+      margin-bottom: 40px;
+      font-weight: bold;
+      text-shadow: 2px 2px 0 #d63031;
+    }
+
+    /* まぜまぜ画面 */
+    #maze-screen {
+      background-color: #ffeaa7;
+    }
+    #bowl-area {
+      position: relative;
+      width: 250px;
+      height: 250px;
+      background-color: #fff;
+      border-radius: 50%;
+      box-shadow: inset 0 -20px 0 rgba(0,0,0,0.1), 0 10px 15px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 60px;
+      cursor: pointer;
+      margin-bottom: 30px;
+    }
+    #cream-emoji {
+      transition: transform 0.1s ease-out;
+    }
+    .progress-container {
+      width: 300px;
+      height: 24px;
+      background: #dfe6e9;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.1);
+    }
+    #maze-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #ff7675, #fd79a8);
+      border-radius: 12px;
+      transition: width 0.1s linear;
+    }
+
+    /* リザルト画面 */
+    #result-screen {
+      background-color: #81ecec;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-container">
+  
+  <!-- タイトル画面 -->
+  <div id="title-screen" class="screen">
+    <h1 class="title-text">🍰 かわいい<br>ケーキやさん 🍰</h1>
+    <p class="subtitle-text">おいしい ケーキを つくって うろう！</p>
+    <button onclick="startGame()">スタート！</button>
+  </div>
+
+  <!-- まぜまぜ画面 -->
+  <div id="maze-screen" class="screen hidden">
+    <h2 style="color:#d63031; font-size: 32px; margin-bottom: 10px; text-shadow: 2px 2px 0 #fff;">クリームを まぜまぜ しよう！</h2>
+    <p style="font-size: 22px; color: #2d3436; margin-bottom: 30px; font-weight: bold;">ボウルを ゆびで グルグル なぞってね！</p>
+    
+    <div id="bowl-area">
+      <div id="cream-emoji">☁️</div>
+    </div>
+    
+    <div class="progress-container">
+      <div id="maze-bar"></div>
+    </div>
+  </div>
+
+  <!-- コンベア画面 -->
+  <div id="conveyor-screen" class="screen hidden" style="background-color: #fab1a0;">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- リザルト画面 -->
+  <div id="result-screen" class="screen hidden">
+    <h1 style="color: #d63031; font-size: 56px; text-shadow: 3px 3px 0 #fff; margin-bottom: 20px;">ゲーム クリア！</h1>
+    <p style="font-size: 32px; color: #2d3436; margin: 20px 0; font-weight: bold;">
+      ぜんぶの うりあげ<br>
+      <span id="final-score" style="font-size: 80px; color: #ff7675; text-shadow: 3px 3px 0 #fff;">0</span> えん
+    </p>
+    <button onclick="startGame()" style="margin-top: 30px; background-color: #0984e3; box-shadow: 0 6px 0 #0056b3;">もういちど あそぶ</button>
+  </div>
+
+</div>
+
+<script>
+  // ==========================================
+  // ゲームの状態管理
+  // ==========================================
+  let gameState = 'title'; // 'title', 'maze', 'conveyor', 'result'
+  let currentCake = 0;
+  let totalScore = 0;
+  const MAX_CAKES = 5;
+
+  const customers = ['👧', '👦', '👩', '👨', '👵', '👴', '😺', '🐶', '🐼', '🐰'];
+  let currentCustomer = '👧';
+
+  // DOM要素
+  const screens = document.querySelectorAll('.screen');
+  const bowlArea = document.getElementById('bowl-area');
+  const creamEmoji = document.getElementById('cream-emoji');
+  const mazeBar = document.getElementById('maze-bar');
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+
+  // Canvas内部解像度（固定）
+  canvas.width = 800;
+  canvas.height = 600;
+
+  // 画面切り替え
+  function showScreen(id) {
+    screens.forEach(s => s.classList.add('hidden'));
+    document.getElementById(id).classList.remove('hidden');
+  }
+
+  function startGame() {
+    totalScore = 0;
+    currentCake = 0;
+    startMaze();
+  }
+
+  // ==========================================
+  // まぜまぜ画面 (Maze Screen) の処理
+  // ==========================================
+  let isMixing = false;
+  let mixProgress = 0;
+  let mixLastPos = {x: 0, y: 0};
+  const MIX_MAX = 3000; // 完了までの移動距離
+
+  function startMaze() {
+    gameState = 'maze';
+    showScreen('maze-screen');
+    mixProgress = 0;
+    isMixing = false;
+    updateMazeUI();
+  }
+
+  function updateMazeUI() {
+    // ゲージの更新
+    let percent = Math.min(100, (mixProgress / MIX_MAX) * 100);
+    mazeBar.style.width = `${percent}%`;
+    
+    // クリームが大きくなる演出
+    let scale = 1 + (mixProgress / MIX_MAX) * 1.5; // 1倍〜2.5倍
+    creamEmoji.style.transform = `scale(${scale})`;
+  }
+
+  // タッチ/マウスイベント
+  bowlArea.addEventListener('pointerdown', (e) => {
+    if (gameState !== 'maze') return;
+    isMixing = true;
+    mixLastPos = { x: e.clientX, y: e.clientY };
+    bowlArea.setPointerCapture(e.pointerId);
+  });
+
+  bowlArea.addEventListener('pointermove', (e) => {
+    if (!isMixing || gameState !== 'maze') return;
+    
+    let dx = e.clientX - mixLastPos.x;
+    let dy = e.clientY - mixLastPos.y;
+    let dist = Math.sqrt(dx * dx + dy * dy);
+    
+    mixProgress += dist;
+    mixLastPos = { x: e.clientX, y: e.clientY };
+    
+    if (mixProgress >= MIX_MAX) {
+      mixProgress = MIX_MAX;
+      isMixing = false;
+      bowlArea.releasePointerCapture(e.pointerId);
+      updateMazeUI();
+      
+      // 少し待ってからコンベア画面へ
+      setTimeout(startConveyor, 600);
+    } else {
+      updateMazeUI();
+    }
+  });
+
+  bowlArea.addEventListener('pointerup', (e) => {
+    isMixing = false;
+  });
+
+
+  // ==========================================
+  // コンベア画面 (Conveyor Screen) の処理
+  // ==========================================
+  let cake = {};
+  let conveyorEnding = false;
+  let statuses = []; // 画面上の文字エフェクト {x, y, text, color, life}
+
+  function startConveyor() {
+    gameState = 'conveyor';
+    showScreen('conveyor-screen');
+    
+    // ケーキの初期化
+    cake = {
+      x: -100,
+      y: 370,
+      speed: 3.5, // 進行スピード
+      hasCream: false,
+      hasStrawberry: false,
+      hasChoco: false,
+      attemptedCream: false,
+      attemptedStrawberry: false,
+      attemptedChoco: false
+    };
+    
+    conveyorEnding = false;
+    statuses = [];
+    currentCustomer = customers[Math.floor(Math.random() * customers.length)];
+  }
+
+  // ステータス文字（「いいね！」「ああっ！」など）を出す
+  function showStatus(x, y, text, color) {
+    statuses.push({ x, y, text, color, life: 50 });
+  }
+
+  // 画面タップイベント
+  document.getElementById('conveyor-screen').addEventListener('pointerdown', () => {
+    if (gameState !== 'conveyor' || conveyorEnding) return;
+    
+    let hit = false;
+    const hitRange = 80; // 判定の甘さ（ピクセル）
+    
+    // どのゾーンに近いかチェック
+    if (!cake.attemptedCream && Math.abs(cake.x - 200) < hitRange) {
+      cake.hasCream = true;
+      cake.attemptedCream = true;
+      hit = true;
+      showStatus(200, 250, "いいね！", "#ff6b81");
+    } 
+    else if (!cake.attemptedStrawberry && Math.abs(cake.x - 400) < hitRange) {
+      cake.hasStrawberry = true;
+      cake.attemptedStrawberry = true;
+      hit = true;
+      showStatus(400, 250, "すごい！", "#ff6b81");
+    } 
+    else if (!cake.attemptedChoco && Math.abs(cake.x - 600) < hitRange) {
+      cake.hasChoco = true;
+      cake.attemptedChoco = true;
+      hit = true;
+      showStatus(600, 250, "かんぺき！", "#ff6b81");
+    }
+  });
+
+  // コンベア画面のメインループ
+  function gameLoop() {
+    requestAnimationFrame(gameLoop);
+    
+    if (gameState !== 'conveyor') return;
+
+    updateConveyor();
+    drawConveyor();
+  }
+
+  function updateConveyor() {
+    if (conveyorEnding) return;
+
+    // ケーキを進める
+    cake.x += cake.speed;
+
+    // 通り過ぎ判定（タップしそこねた場合）
+    const passOffset = 90;
+    if (!cake.attemptedCream && cake.x > 200 + passOffset) {
+      cake.attemptedCream = true;
+      showStatus(200, 250, "ああっ！", "#a4b0be");
+    }
+    if (!cake.attemptedStrawberry && cake.x > 400 + passOffset) {
+      cake.attemptedStrawberry = true;
+      showStatus(400, 250, "ああっ！", "#a4b0be");
+    }
+    if (!cake.attemptedChoco && cake.x > 600 + passOffset) {
+      cake.attemptedChoco = true;
+      showStatus(600, 250, "ああっ！", "#a4b0be");
+    }
+
+    // お客さんのところに到着
+    if (cake.x > 750) {
+      conveyorEnding = true;
+      finishConveyor();
+    }
+  }
+
+  function finishConveyor() {
+    // スコア計算
+    let toppingsCount = 0;
+    if (cake.hasCream) toppingsCount++;
+    if (cake.hasStrawberry) toppingsCount++;
+    if (cake.hasChoco) toppingsCount++;
+    
+    let price = 200; // スポンジのみ
+    if (toppingsCount === 3) price = 500;
+    else if (toppingsCount === 2) price = 400;
+    else if (toppingsCount === 1) price = 300;
+    
+    totalScore += price;
+
+    // 到着演出
+    showStatus(730, 250, price + "えん！", "#ff4757");
+    
+    // 次のケーキまたはリザルトへ
+    setTimeout(() => {
+      currentCake++;
+      if (currentCake >= MAX_CAKES) {
+        showResult();
+      } else {
+        startMaze();
+      }
+    }, 2000);
+  }
+
+  // 描画処理
+  function drawConveyor() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // --- 背景の壁 ---
+    ctx.fillStyle = '#fab1a0';
+    ctx.fillRect(0, 0, 800, 300);
+    // 壁のかわいい模様
+    ctx.fillStyle = '#ffdfba';
+    for (let i = 0; i < 800; i += 60) {
+      ctx.beginPath();
+      ctx.arc(i + 30, 300, 30, 0, Math.PI, true);
+      ctx.fill();
+    }
+    
+    // --- 床 ---
+    ctx.fillStyle = '#ffeaa7';
+    ctx.fillRect(0, 300, 800, 300);
+    
+    // --- コンベアの脚 ---
+    ctx.fillStyle = '#b2bec3';
+    ctx.fillRect(150, 450, 30, 150);
+    ctx.fillRect(385, 450, 30, 150);
+    ctx.fillRect(620, 450, 30, 150);
+    
+    // --- コンベア本体 ---
+    ctx.fillStyle = '#636e72';
+    ctx.fillRect(0, 350, 780, 100);
+    
+    // 動く線 (左から右へ動くように修正: + offset)
+    ctx.fillStyle = '#2d3436';
+    let offset = (Date.now() / 15) % 60;
+    for (let i = -2; i < 15; i++) {
+      ctx.fillRect(i * 60 + offset, 350, 15, 100);
+    }
+    
+    // --- 判定ゾーンの描画 ---
+    drawZone(200, "☁️くりーむ", cake.attemptedCream, cake.hasCream);
+    drawZone(400, "🍓いちご", cake.attemptedStrawberry, cake.hasStrawberry);
+    drawZone(600, "🍫チョコ", cake.attemptedChoco, cake.hasChoco);
+    
+    // --- ケーキ ---
+    // (お客さんより先に描画することで、お客さんの奥側にケーキがあるように見せます)
+    drawCakeObj(cake.x, cake.y, cake);
+
+    // --- お客さん ---
+    // (ケーキの後に描画して、顔が手前になるように修正)
+    ctx.font = '100px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(currentCustomer, 730, 450); 
+    if (conveyorEnding) {
+      ctx.font = '50px sans-serif';
+      ctx.fillText('✨', 730, 350); // 喜ぶエフェクト
+    }
+    
+    // --- ステータス文字（エフェクト） ---
+    ctx.textBaseline = 'alphabetic';
+    for (let i = statuses.length - 1; i >= 0; i--) {
+      let s = statuses[i];
+      ctx.fillStyle = s.color;
+      ctx.font = 'bold 36px "Zen Maru Gothic", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 6;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(s.text, s.x, s.y - (50 - s.life));
+      ctx.fillText(s.text, s.x, s.y - (50 - s.life));
+      s.life--;
+      if (s.life <= 0) statuses.splice(i, 1);
+    }
+
+    // --- UI（スコアなど） ---
+    drawUI();
+  }
+
+  function drawZone(cx, text, attempted, success) {
+    // 枠
+    ctx.strokeStyle = attempted ? (success ? '#55efc4' : '#ff7675') : 'rgba(255, 255, 255, 0.8)';
+    ctx.lineWidth = 6;
+    ctx.setLineDash(attempted ? [] : [10, 10]);
+    ctx.strokeRect(cx - 70, 305, 140, 140);
+    ctx.setLineDash([]);
+    
+    // 文字
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#d63031';
+    ctx.lineWidth = 4;
+    ctx.font = 'bold 24px "Zen Maru Gothic", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.strokeText(text, cx, 290);
+    ctx.fillText(text, cx, 290);
+  }
+
+  function drawCakeObj(x, y, c) {
+    ctx.textBaseline = 'alphabetic';
+
+    // スポンジ (角丸長方形)
+    ctx.fillStyle = '#eccc68';
+    ctx.beginPath();
+    ctx.roundRect(x - 50, y - 25, 100, 50, 10);
+    ctx.fill();
+    
+    // スポンジの焼き色（上部）
+    ctx.fillStyle = '#ffa502';
+    ctx.beginPath();
+    ctx.roundRect(x - 50, y - 25, 100, 15, {tl: 10, tr: 10, bl: 0, br: 0});
+    ctx.fill();
+
+    // クリーム
+    if (c.hasCream) {
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.arc(x - 40 + i * 20, y - 30, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    
+    // イチゴ
+    if (c.hasStrawberry) {
+      ctx.font = '50px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🍓', x, y - 55);
+    }
+    
+    // チョコプレート
+    if (c.hasChoco) {
+      ctx.fillStyle = '#4b3832';
+      ctx.beginPath();
+      ctx.roundRect(x - 30, y - 30, 60, 25, 5);
+      ctx.fill();
+      
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 12px "Zen Maru Gothic", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('おいしい', x, y - 17);
+    }
+  }
+
+  function drawUI() {
+    ctx.font = 'bold 32px "Zen Maru Gothic", sans-serif';
+    ctx.lineWidth = 6;
+    ctx.lineJoin = 'round';
+    
+    // 左上：ケーキ個数
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const cakeText = `ケーキ: ${Math.min(currentCake + 1, MAX_CAKES)} / ${MAX_CAKES}`;
+    ctx.strokeStyle = '#e17055';
+    ctx.strokeText(cakeText, 20, 20);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(cakeText, 20, 20);
+
+    // 右上：売り上げ
+    ctx.textAlign = 'right';
+    const scoreText = `うりあげ: ${totalScore} えん`;
+    ctx.strokeStyle = '#e17055';
+    ctx.strokeText(scoreText, 780, 20);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(scoreText, 780, 20);
+
+    // 下部：操作説明（点滅風）
+    let alpha = Math.abs(Math.sin(Date.now() / 300));
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    const guideText = "ワクに きたら タイミングよく タップ！";
+    ctx.strokeStyle = `rgba(214, 48, 49, ${0.5 + alpha * 0.5})`;
+    ctx.strokeText(guideText, 400, 580);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(guideText, 400, 580);
+  }
+
+
+  // ==========================================
+  // リザルト画面
+  // ==========================================
+  function showResult() {
+    gameState = 'result';
+    showScreen('result-screen');
+    document.getElementById('final-score').innerText = totalScore;
+  }
+
+  // 初回起動処理
+  requestAnimationFrame(gameLoop);
+
+</script>
+</body>
+</html>

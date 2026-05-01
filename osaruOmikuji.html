@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>おさるのおみくじ</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React & ReactDOM -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Babel (ブラウザ上でReactコードを変換して実行するため) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    /* ブラウザのデフォルトのタッチ動作（スワイプで戻る等）を防止 */
+    body {
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // --- おみくじのデータと確率 ---
+    const OMIKUJI_DATA = [
+      { rank: '大吉', desc: '最高の一日ウキ！バナナがたくさんもらえるかも！', color: 'text-red-600', bg: 'bg-red-100', weight: 20 },
+      { rank: '中吉', desc: 'なかなか良い日ウキ！木登りがうまくいきそう。', color: 'text-orange-600', bg: 'bg-orange-100', weight: 30 },
+      { rank: '小吉', desc: 'ちょっといいことあるウキ！毛づくろいが捗るね。', color: 'text-amber-600', bg: 'bg-amber-100', weight: 20 },
+      { rank: '吉', desc: '平穏な一日ウキ！お昼寝に最適だよ。', color: 'text-emerald-600', bg: 'bg-emerald-100', weight: 20 },
+      { rank: '凶', desc: '気をつけるウキ…。バナナの皮で滑らないようにね。', color: 'text-blue-600', bg: 'bg-blue-100', weight: 10 },
+    ];
+
+    const MAX_SHAKE = 3000; // 振る累積距離の閾値
+
+    // --- くじを引く関数 ---
+    const drawOmikuji = () => {
+      const totalWeight = OMIKUJI_DATA.reduce((sum, item) => sum + item.weight, 0);
+      let random = Math.random() * totalWeight;
+      for (const item of OMIKUJI_DATA) {
+        if (random < item.weight) return item;
+        random -= item.weight;
+      }
+      return OMIKUJI_DATA[0];
+    };
+
+    // --- SVG コンポーネント ---
+    const Cylinder = () => (
+      <svg viewBox="0 0 100 200" className="w-full h-full drop-shadow-xl overflow-visible">
+        <ellipse cx="50" cy="15" rx="30" ry="10" fill="#2d1305" />
+        <polygon points="20,15 35,20 35,185 20,180" fill="#8a471c" />
+        <polygon points="65,20 80,15 80,180 65,185" fill="#a0522d" />
+        <polygon points="35,20 65,20 65,190 35,190" fill="#703612" />
+        <path d="M 20 180 Q 50 200 80 180" fill="none" stroke="#4a2209" strokeWidth="3" strokeLinecap="round" />
+        <path d="M 35 185 L 35 190 M 65 185 L 65 190" stroke="#4a2209" strokeWidth="2" />
+        <path d="M 20 50 Q 50 65 80 50" fill="none" stroke="#ef4444" strokeWidth="4" />
+        <path d="M 50 58 Q 45 80 35 90 M 50 58 Q 55 80 65 90" stroke="#ef4444" strokeWidth="3" strokeLinecap="round" fill="none"/>
+        <circle cx="50" cy="58" r="4" fill="#b91c1c" />
+        <text x="50" y="100" textAnchor="middle" fill="#fcd34d" fontSize="22" fontWeight="bold" transform="rotate(90, 50, 100)" style={{writingMode: 'vertical-rl', letterSpacing: '2px'}}>
+          御神籤
+        </text>
+        <circle cx="50" cy="155" r="12" fill="#FFE4B5" />
+        <circle cx="46" cy="153" r="1.5" fill="#000" />
+        <circle cx="54" cy="153" r="1.5" fill="#000" />
+        <path d="M 47 158 Q 50 161 53 158" stroke="#000" strokeWidth="1.5" fill="none" />
+      </svg>
+    );
+
+    const Stick = ({ rank }) => (
+      <svg viewBox="0 0 40 180" className="w-10 h-44 drop-shadow-md">
+        <rect x="5" y="0" width="30" height="170" fill="#fef08a" rx="4" stroke="#ca8a04" strokeWidth="2"/>
+        <rect x="5" y="150" width="30" height="20" fill="#ef4444" rx="4" stroke="#b91c1c" strokeWidth="1"/>
+        {rank && rank.split('').map((char, i) => (
+          <text key={i} x="20" y={35 + i * 28} textAnchor="middle" fill="#854d0e" fontSize="20" fontWeight="bold">
+            {char}
+          </text>
+        ))}
+      </svg>
+    );
+
+    const ResultMonkey = ({ rank }) => {
+      let eyes = <><circle cx="35" cy="45" r="4" fill="#000" /><circle cx="65" cy="45" r="4" fill="#000" /></>;
+      let mouth = <path d="M 40 60 Q 50 70 60 60" stroke="#000" strokeWidth="3" fill="none" strokeLinecap="round"/>;
+      let cheek = <><circle cx="28" cy="55" r="5" fill="#ffb3b3" opacity="0.6"/><circle cx="72" cy="55" r="5" fill="#ffb3b3" opacity="0.6"/></>;
+
+      if (rank === '大吉' || rank === '中吉') {
+        eyes = <><path d="M 28 45 Q 35 38 42 45" stroke="#000" strokeWidth="3" fill="none" strokeLinecap="round"/><path d="M 58 45 Q 65 38 72 45" stroke="#000" strokeWidth="3" fill="none" strokeLinecap="round"/></>;
+        mouth = <path d="M 40 60 Q 50 75 60 60 Z" fill="#ff9999" stroke="#000" strokeWidth="2" strokeLinejoin="round"/>;
+      } else if (rank === '凶') {
+        eyes = <><path d="M 28 45 Q 35 48 42 45" stroke="#000" strokeWidth="3" fill="none" strokeLinecap="round"/><path d="M 58 45 Q 65 48 72 45" stroke="#000" strokeWidth="3" fill="none" strokeLinecap="round"/></>;
+        mouth = <path d="M 45 65 Q 50 60 55 65" stroke="#000" strokeWidth="3" fill="none" strokeLinecap="round"/>;
+        cheek = null;
+      }
+
+      return (
+        <svg viewBox="0 0 100 100" className="w-32 h-32 mx-auto drop-shadow-lg mb-2">
+          <circle cx="15" cy="50" r="16" fill="#8B4513"/>
+          <circle cx="15" cy="50" r="8" fill="#FFE4B5"/>
+          <circle cx="85" cy="50" r="16" fill="#8B4513"/>
+          <circle cx="85" cy="50" r="8" fill="#FFE4B5"/>
+          <circle cx="50" cy="50" r="40" fill="#8B4513"/>
+          <path d="M 50 30 C 20 30, 15 65, 30 80 C 40 90, 60 90, 70 80 C 85 65, 80 30, 50 30 Z" fill="#FFE4B5"/>
+          <path d="M 50 30 C 35 30, 25 45, 25 60 C 25 75, 40 85, 50 85 C 60 85, 75 75, 75 60 C 75 45, 65 30, 50 30 Z" fill="#FFE4B5"/>
+          {eyes}
+          {mouth}
+          {cheek}
+          <ellipse cx="50" cy="54" rx="4" ry="3" fill="#000"/>
+        </svg>
+      );
+    };
+
+    function App() {
+      const [gameState, setGameState] = useState('idle');
+      const [isDragging, setIsDragging] = useState(false);
+      const [pos, setPos] = useState({ x: 0, y: 0 });
+      const [rot, setRot] = useState(0);
+      const [lastPos, setLastPos] = useState({ x: 0, y: 0 });
+      const [shakeCount, setShakeCount] = useState(0);
+      const [resultRank, setResultRank] = useState(null);
+      const [stickVisible, setStickVisible] = useState(false);
+
+      const handlePointerDown = (e) => {
+        if (gameState === 'animating' || gameState === 'result') return;
+        setIsDragging(true);
+        setLastPos({ x: e.clientX, y: e.clientY });
+        e.currentTarget.setPointerCapture(e.pointerId);
+        if (gameState === 'idle') setGameState('playing');
+      };
+
+      const handlePointerMove = (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - lastPos.x;
+        const dy = e.clientY - lastPos.y;
+        
+        setPos(prev => ({ x: prev.x + dx * 0.9, y: prev.y + dy * 0.9 }));
+        
+        let newRot = rot + dx * 0.4;
+        if (newRot > 35) newRot = 35;
+        if (newRot < -35) newRot = -35;
+        setRot(newRot);
+
+        setLastPos({ x: e.clientX, y: e.clientY });
+        
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        setShakeCount(prev => {
+          const next = prev + distance;
+          if (next >= MAX_SHAKE && (gameState === 'playing' || gameState === 'idle')) {
+             triggerResult();
+          }
+          return next;
+        });
+      };
+
+      const handlePointerUp = (e) => {
+        if (!isDragging) return;
+        setIsDragging(false);
+        if (gameState === 'playing' || gameState === 'idle') {
+          setPos({ x: 0, y: 0 });
+          setRot(0);
+        }
+      };
+
+      const triggerResult = () => {
+        setIsDragging(false);
+        setGameState('animating');
+        const result = drawOmikuji();
+        setResultRank(result);
+        
+        setPos({ x: 0, y: -100 });
+        setRot(180);
+        
+        setTimeout(() => { setStickVisible(true); }, 700);
+        setTimeout(() => { setGameState('result'); }, 2600);
+      };
+
+      const resetGame = () => {
+        setGameState('idle');
+        setShakeCount(0);
+        setResultRank(null);
+        setStickVisible(false);
+        setPos({ x: 0, y: 0 });
+        setRot(0);
+      };
+
+      const progress = Math.min(100, (shakeCount / MAX_SHAKE) * 100);
+      
+      const cylinderStyle = {
+        transform: `translate(${pos.x}px, ${pos.y}px) rotate(${rot}deg)`,
+        transition: (!isDragging && (gameState === 'playing' || gameState === 'idle')) ? 'transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)' : 
+                    gameState === 'animating' ? 'transform 0.8s ease-in-out' : 'none',
+        touchAction: 'none'
+      };
+
+      const stickStyle = {
+        transform: stickVisible ? `translate(-50%, 140px)` : `translate(-50%, -60px)`,
+        opacity: stickVisible ? 1 : 0,
+        transition: 'all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275)'
+      };
+
+      return (
+        <div className="fixed inset-0 select-none overflow-hidden font-sans text-gray-800"
+             style={{ 
+               backgroundColor: '#fef3c7', 
+               backgroundImage: 'radial-gradient(#fde68a 2px, transparent 2px)', 
+               backgroundSize: '24px 24px' 
+             }}>
+          
+          <div className="absolute top-0 inset-x-0 flex flex-col items-center pt-10 z-30 pointer-events-none">
+            <h1 className="text-4xl md:text-5xl font-black text-amber-900 tracking-wider drop-shadow-md bg-white/60 px-6 py-2 rounded-full border-4 border-amber-200">
+              おさるのおみくじ
+            </h1>
+            
+            <p className="mt-4 font-bold text-amber-800 bg-amber-100/90 px-4 py-1.5 rounded-full shadow-sm text-sm md:text-base border border-amber-300">
+              {gameState === 'playing' || gameState === 'idle' 
+                ? '筒を指でつかんで、上下に振ってね！' 
+                : 'おみくじが出ます...'}
+            </p>
+
+            <div className="mt-6 w-64 h-6 bg-amber-100 rounded-full border-2 border-amber-800 shadow-inner relative overflow-hidden">
+              <div 
+                className="absolute top-0 left-0 h-full bg-gradient-to-r from-yellow-400 to-orange-500 transition-all duration-150 ease-linear"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+            <div className="relative w-64 h-96 flex items-center justify-center mt-20">
+               
+               <div className="absolute top-1/2 left-1/2 z-10 w-10 h-44 pointer-events-none" style={stickStyle}>
+                 <Stick rank={resultRank?.rank} />
+               </div>
+
+               <div 
+                 className={`absolute top-1/2 left-1/2 z-20 w-32 h-52 -mt-26 -ml-16 pointer-events-auto ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+                 style={cylinderStyle}
+                 onPointerDown={handlePointerDown}
+                 onPointerMove={handlePointerMove}
+                 onPointerUp={handlePointerUp}
+                 onPointerCancel={handlePointerUp}
+               >
+                 <Cylinder />
+                 
+                 {gameState === 'idle' && (
+                   <div className="absolute -top-12 left-1/2 -translate-x-1/2 pointer-events-none animate-bounce whitespace-nowrap">
+                     <div className="bg-white text-amber-800 text-sm font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1 border-2 border-amber-300">
+                       <span className="text-xl">👆</span> つかむウキ！
+                     </div>
+                     <div className="w-3 h-3 bg-white border-b-2 border-r-2 border-amber-300 transform rotate-45 mx-auto -mt-1.5"></div>
+                   </div>
+                 )}
+               </div>
+            </div>
+          </div>
+
+          {gameState === 'result' && resultRank && (
+            <div className="absolute inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-500">
+              <div className="bg-white rounded-3xl p-8 max-w-sm w-full shadow-2xl transform scale-100 animate-in zoom-in-95 duration-500 flex flex-col items-center border-8 border-amber-100 relative">
+                
+                <div className="absolute -top-6 -left-6 text-4xl animate-pulse">🌸</div>
+                <div className="absolute -bottom-6 -right-6 text-4xl animate-pulse" style={{animationDelay: '0.5s'}}>🌸</div>
+                
+                <ResultMonkey rank={resultRank.rank} />
+                
+                <h2 className={`text-6xl font-black mt-2 mb-4 drop-shadow-sm ${resultRank.color}`}>
+                  {resultRank.rank}
+                </h2>
+                
+                <div className={`px-5 py-4 rounded-2xl w-full text-center ${resultRank.bg} mb-8 border border-opacity-20 border-black shadow-inner`}>
+                  <p className="text-lg font-bold text-gray-800 leading-relaxed">
+                    {resultRank.desc}
+                  </p>
+                </div>
+                
+                <button 
+                  onClick={resetGame}
+                  className="w-full py-4 bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-white font-black rounded-2xl shadow-lg transition-transform active:scale-95 text-xl flex justify-center items-center gap-2 border-b-4 border-amber-600"
+                >
+                  <span>🍌</span> もういちど引く
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

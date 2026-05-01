@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>空飛ぶドーナツ トッピング魔法！</title>
+  <!-- UIのスタイリングのためにTailwind CSSを読み込み -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: #DBEAFE; /* blue-100 */
+      touch-action: none; /* スマホでのスクロール防止 */
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    
+    @keyframes bounce-in {
+      0% { transform: scale(0.8); opacity: 0; }
+      60% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); }
+    }
+    .animate-bounce-in {
+      animation: bounce-in 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    #ui-layer {
+      font-family: "Nunito", "ヒラギノ角ゴ ProN", "Hiragino Kaku Gothic ProN", "メイリオ", Meiryo, sans-serif;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="game-container" class="relative w-full h-screen overflow-hidden">
+    <!-- ゲーム描画用キャンバス -->
+    <canvas id="game-canvas" class="absolute inset-0 w-full h-full block"></canvas>
+
+    <!-- UIレイヤー -->
+    <div id="ui-layer" class="absolute inset-0 pointer-events-none flex flex-col items-center justify-center p-4">
+      
+      <!-- スタート画面 -->
+      <div id="start-screen" class="pointer-events-auto bg-white/90 p-8 rounded-[2rem] shadow-2xl text-center backdrop-blur-sm border-4 border-pink-300 max-w-md w-full transform transition-all">
+        <div class="flex justify-center mb-2 text-pink-500 relative">
+          <!-- Sparkles Icon -->
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path>
+          </svg>
+          <!-- Volume Icon -->
+          <svg class="absolute -right-2 top-0 text-gray-400" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </div>
+        <h1 class="text-3xl md:text-4xl font-black text-pink-500 mb-4 leading-tight">
+          空飛ぶドーナツ<br/>トッピング魔法！
+        </h1>
+        <p class="text-gray-600 mb-8 font-medium text-lg leading-relaxed">
+          空飛ぶドーナツをタップして<br/>
+          チョコとイチゴをトッピング！<br/>
+          鳥さんに美味しいドーナツを<br/>
+          届けてあげよう🍩✨<br/>
+          <span class="text-sm text-gray-400 mt-2 block">※音が鳴ります</span>
+        </p>
+        <button id="start-btn" class="group relative inline-flex items-center justify-center px-8 py-4 text-xl font-bold text-white bg-pink-400 rounded-full overflow-hidden shadow-lg hover:bg-pink-500 hover:scale-105 active:scale-95 transition-all duration-200">
+          <!-- Play Icon -->
+          <svg class="mr-2" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          ゲームスタート！
+        </button>
+      </div>
+
+      <!-- リザルト画面 -->
+      <div id="result-screen" class="hidden pointer-events-auto bg-white/90 p-8 rounded-[2rem] shadow-2xl text-center backdrop-blur-sm border-4 border-yellow-300 max-w-md w-full">
+        <h2 class="text-3xl font-black text-yellow-500 mb-6">ゲームクリア！</h2>
+        <div class="text-xl font-bold text-gray-600 mb-2">
+          完成したいちごチョコドーナツ
+        </div>
+        <div class="flex justify-center items-end gap-2 mb-8 text-pink-500 drop-shadow-md">
+          <span id="final-score" class="text-7xl font-black">0</span>
+          <span class="text-3xl font-bold mb-2">コ</span>
+        </div>
+        
+        <div id="hearts-container" class="flex justify-center gap-2 mb-8">
+          <!-- Hearts will be injected here via JS -->
+        </div>
+
+        <button id="restart-btn" class="inline-flex items-center justify-center px-8 py-4 text-xl font-bold text-white bg-yellow-400 rounded-full shadow-lg hover:bg-yellow-500 hover:scale-105 active:scale-95 transition-all duration-200">
+          <!-- RotateCcw Icon -->
+          <svg class="mr-2" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          もういちど遊ぶ
+        </button>
+      </div>
+      
+    </div>
+  </div>
+
+  <script>
+    // === 定数 ===
+    const MAX_ROUNDS = 5;
+
+    // === サウンドシンセサイザー (Web Audio API) ===
+    const AudioSynth = (() => {
+      let ctx = null;
+      
+      const init = () => {
+        if (!ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) ctx = new AudioContext();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume();
+        }
+        return ctx;
+      };
+
+      const playTone = (freq, type, duration, vol = 0.05, slideFreq = null) => {
+        const c = init();
+        if (!c) return;
+        
+        try {
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          
+          osc.type = type;
+          osc.connect(gain);
+          gain.connect(c.destination);
+          
+          const now = c.currentTime;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideFreq) {
+            osc.frequency.exponentialRampToValueAtTime(slideFreq, now + duration);
+          }
+          
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {
+          console.warn("Audio error", e);
+        }
+      };
+
+      return {
+        init,
+        click: () => playTone(600, 'sine', 0.1, 0.05),
+        shoot: () => playTone(800, 'triangle', 0.15, 0.05, 200),
+        hitChoco: () => playTone(300, 'square', 0.1, 0.05),
+        hitStrawberry: () => playTone(1200, 'sine', 0.2, 0.05, 2000),
+        eatSuccess: () => {
+          playTone(523.25, 'sine', 0.2, 0.05); // ド
+          setTimeout(() => playTone(659.25, 'sine', 0.3, 0.05), 100); // ミ
+          setTimeout(() => playTone(783.99, 'sine', 0.4, 0.05), 200); // ソ
+        },
+        eatFail: () => playTone(250, 'triangle', 0.3, 0.05, 100),
+        result: () => {
+          playTone(523.25, 'square', 0.2, 0.05);
+          setTimeout(() => playTone(659.25, 'square', 0.2, 0.05), 150);
+          setTimeout(() => playTone(783.99, 'square', 0.2, 0.05), 300);
+          setTimeout(() => playTone(1046.50, 'square', 0.4, 0.05), 450);
+        }
+      };
+    })();
+
+    // === ゲームステート ===
+    let uiState = 'start'; // 'start', 'playing', 'result'
+    const state = {
+      round: 1,
+      score: 0,
+      phase: 'idle',
+      donut: { x: 0, y: 0, t: 0, level: 0, active: false, angle: 0 },
+      bullets: [],
+      particles: [],
+      clouds: [],
+      eatingTimer: 0,
+      lastTime: 0,
+      width: 0,
+      height: 0,
+    };
+
+    // === DOM要素 ===
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('game-container');
+    
+    const startScreen = document.getElementById('start-screen');
+    const resultScreen = document.getElementById('result-screen');
+    const startBtn = document.getElementById('start-btn');
+    const restartBtn = document.getElementById('restart-btn');
+    const finalScoreEl = document.getElementById('final-score');
+    const heartsContainer = document.getElementById('hearts-container');
+
+    // === UI管理 ===
+    function setUiState(newState) {
+      uiState = newState;
+      if (newState === 'start') {
+        startScreen.style.display = 'block';
+        resultScreen.style.display = 'none';
+        resultScreen.classList.remove('animate-bounce-in');
+      } else if (newState === 'playing') {
+        startScreen.style.display = 'none';
+        resultScreen.style.display = 'none';
+      } else if (newState === 'result') {
+        startScreen.style.display = 'none';
+        resultScreen.style.display = 'block';
+        resultScreen.classList.add('animate-bounce-in');
+        finalScoreEl.innerText = state.score;
+        renderHearts(state.score);
+      }
+    }
+
+    function renderHearts(score) {
+      heartsContainer.innerHTML = '';
+      for (let i = 0; i < MAX_ROUNDS; i++) {
+        const isFilled = i < score;
+        const colorClass = isFilled ? 'text-pink-500 fill-current' : 'text-gray-300';
+        heartsContainer.innerHTML += `
+          <svg class="${colorClass}" width="32" height="32" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${isFilled ? 'fill="currentColor"' : 'fill="none"'}>
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+          </svg>
+        `;
+      }
+    }
+
+    // === ゲームロジック ===
+    function startGame() {
+      AudioSynth.init();
+      AudioSynth.click();
+      state.round = 1;
+      state.score = 0;
+      setUiState('playing');
+      startRound();
+    }
+
+    function startRound() {
+      state.phase = 'flying';
+      state.donut.t = 0;
+      state.donut.level = 0;
+      state.donut.active = true;
+      state.donut.angle = 0;
+      state.bullets = [];
+      state.particles = [];
+      state.eatingTimer = 0;
+    }
+
+    function createParticles(x, y, color) {
+      for (let i = 0; i < 12; i++) {
+        state.particles.push({
+          x: x, y: y,
+          vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8,
+          life: 1, color: color, size: Math.random() * 4 + 2
+        });
+      }
+    }
+
+    // === リサイズ処理 ===
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      state.width = canvas.width;
+      state.height = canvas.height;
+    }
+    window.addEventListener('resize', resize);
+    resize(); // 初期化
+
+    // 雲の初期配置
+    state.clouds = [
+      { x: canvas.width * 0.1, y: canvas.height * 0.2, speed: 0.02, scale: 1 },
+      { x: canvas.width * 0.5, y: canvas.height * 0.1, speed: 0.015, scale: 0.8 },
+      { x: canvas.width * 0.8, y: canvas.height * 0.3, speed: 0.03, scale: 1.2 },
+      { x: canvas.width * 1.2, y: canvas.height * 0.25, speed: 0.025, scale: 0.9 },
+    ];
+
+    // === メインループ ===
+    function updateAndDraw(time) {
+      const dt = time - (state.lastTime || time);
+      state.lastTime = time;
+
+      const W = state.width;
+      const H = state.height;
+      const baseScale = Math.min(W, H) / 800;
+
+      // 背景クリア
+      const gradient = ctx.createLinearGradient(0, 0, 0, H);
+      gradient.addColorStop(0, '#A7C7E7');
+      gradient.addColorStop(1, '#E0F4FF');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, W, H);
+
+      // 雲の更新と描画
+      state.clouds.forEach(c => {
+        c.x -= c.speed * dt;
+        if (c.x < -100 * baseScale) c.x = W + 100 * baseScale;
+        drawCloud(ctx, c.x, c.y, c.scale * baseScale);
+      });
+
+      // プレイ中のロジック更新
+      if (uiState === 'playing') {
+        updateGameLogic(dt, W, H, baseScale);
+      }
+
+      // 描画
+      drawGameElements(ctx, W, H, baseScale);
+
+      requestAnimationFrame(updateAndDraw);
+    }
+
+    function updateGameLogic(dt, W, H, baseScale) {
+      const birdX = W - 150 * baseScale;
+      const birdY = 150 * baseScale;
+
+      // ドーナツの移動
+      if (state.phase === 'flying') {
+        state.donut.t += dt * 0.0004;
+        state.donut.angle += dt * 0.003;
+
+        if (state.donut.t >= 1) {
+          state.donut.t = 1;
+          state.phase = 'eating';
+          state.donut.active = false;
+          
+          if (state.donut.level >= 2) {
+            state.score++;
+            createParticles(birdX, birdY, '#FF6B81');
+            AudioSynth.eatSuccess();
+          } else {
+            AudioSynth.eatFail();
+          }
+        } else {
+          const p0 = { x: -50 * baseScale, y: H - 100 * baseScale };
+          const p1 = { x: W * 0.4, y: -50 * baseScale };
+          const p2 = { x: birdX - 30 * baseScale, y: birdY };
+          const t = state.donut.t;
+          const mt = 1 - t;
+          state.donut.x = mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x;
+          state.donut.y = mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y;
+        }
+      }
+
+      // 弾の更新
+      for (let i = state.bullets.length - 1; i >= 0; i--) {
+        const b = state.bullets[i];
+        b.t += dt * 0.003;
+        if (b.t >= 1) {
+          if (state.donut.level === 0 && b.type === 'choco') {
+            state.donut.level = 1;
+            createParticles(state.donut.x, state.donut.y, '#5C3A21');
+            AudioSynth.hitChoco();
+          } else if (state.donut.level === 1 && b.type === 'strawberry') {
+            state.donut.level = 2;
+            createParticles(state.donut.x, state.donut.y, '#FF4757');
+            AudioSynth.hitStrawberry();
+          }
+          state.bullets.splice(i, 1);
+        } else {
+          const dx = state.donut.x - b.startX;
+          const dy = state.donut.y - b.startY;
+          b.x = b.startX + dx * b.t;
+          b.y = b.startY + dy * b.t;
+        }
+      }
+
+      // 食べるアニメーション後
+      if (state.phase === 'eating') {
+        state.eatingTimer += dt;
+        if (state.eatingTimer > 1500) {
+          state.round++;
+          if (state.round > MAX_ROUNDS) {
+            setUiState('result');
+            AudioSynth.result();
+          } else {
+            startRound();
+          }
+        }
+      }
+
+      // パーティクル更新
+      state.particles.forEach(p => {
+        p.x += p.vx; p.y += p.vy; p.life -= dt * 0.002;
+      });
+      state.particles = state.particles.filter(p => p.life > 0);
+    }
+
+    // === イベントリスナー ===
+    startBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', startGame);
+
+    function handleInteraction(e) {
+      if (uiState !== 'playing') return;
+      AudioSynth.init();
+
+      if (state.phase !== 'flying' || !state.donut.active) return;
+
+      let clientX, clientY;
+      if (e.touches && e.touches.length > 0) {
+        clientX = e.touches[0].clientX; clientY = e.touches[0].clientY;
+      } else {
+        clientX = e.clientX; clientY = e.clientY;
+      }
+
+      const W = state.width; const H = state.height;
+      const baseScale = Math.min(W, H) / 800;
+
+      const dist = Math.hypot(clientX - state.donut.x, clientY - state.donut.y);
+      if (dist < 100 * baseScale) {
+        let type = null;
+        if (state.donut.level === 0) type = 'choco';
+        else if (state.donut.level === 1) type = 'strawberry';
+
+        if (type) {
+          const hasBullet = state.bullets.some(b => b.type === type);
+          if (!hasBullet) {
+            state.bullets.push({
+              startX: W / 2, startY: H - 50 * baseScale, type: type, t: 0
+            });
+            AudioSynth.shoot();
+          }
+        }
+      }
+    }
+
+    container.addEventListener('mousedown', handleInteraction);
+    container.addEventListener('touchstart', (e) => {
+      // ボタン類をタップした時はデフォルトの動作を許可
+      if(e.target.closest('button')) return;
+      e.preventDefault(); 
+      handleInteraction(e); 
+    }, {passive: false});
+
+    // === 描画ユーティリティ ===
+    function drawGameElements(ctx, W, H, baseScale) {
+      const birdX = W - 150 * baseScale;
+      const birdY = 150 * baseScale;
+      const isEating = state.phase === 'eating' && state.eatingTimer < 500;
+      const isHappy = state.phase === 'eating' && state.eatingTimer >= 500 && state.donut.level >= 2;
+      
+      drawBird(ctx, birdX, birdY, isEating, isHappy, baseScale);
+
+      if (state.donut.active) {
+        drawDonut(ctx, state.donut.x, state.donut.y, 45 * baseScale, state.donut.level, state.donut.angle);
+      }
+
+      const wandX = W / 2;
+      const wandY = H - 20 * baseScale;
+      drawWand(ctx, wandX, wandY, baseScale);
+
+      state.bullets.forEach(b => drawBullet(ctx, b.x, b.y, b.type, baseScale));
+
+      state.particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * baseScale, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1.0;
+
+      if (uiState === 'playing') {
+        ctx.fillStyle = '#1E3A8A';
+        ctx.font = `bold ${24 * baseScale}px "Nunito", sans-serif`;
+        ctx.fillText(`ラウンド: ${state.round} / ${MAX_ROUNDS}`, 20 * baseScale, 40 * baseScale);
+        ctx.fillText(`完成: ${state.score}`, W - 120 * baseScale, 40 * baseScale);
+      }
+    }
+
+    function drawCloud(ctx, x, y, size) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.beginPath();
+      ctx.arc(x, y, 30 * size, 0, Math.PI * 2);
+      ctx.arc(x + 25 * size, y - 15 * size, 35 * size, 0, Math.PI * 2);
+      ctx.arc(x + 50 * size, y, 30 * size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawBird(ctx, x, y, isEating, isHappy, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = '#FFEAA7';
+      ctx.beginPath(); ctx.arc(0, 0, 45 * scale, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FF7675';
+      ctx.beginPath(); ctx.arc(-20 * scale, 10 * scale, 8 * scale, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2D3436';
+      if (isHappy) {
+        ctx.lineWidth = 3 * scale; ctx.beginPath();
+        ctx.arc(-20 * scale, -10 * scale, 6 * scale, Math.PI, 0); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(-20 * scale, -10 * scale, 5 * scale, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#E17055';
+      ctx.beginPath();
+      if (isEating) {
+        ctx.moveTo(-45 * scale, 0); ctx.lineTo(-20 * scale, -15 * scale); ctx.lineTo(-20 * scale, 15 * scale);
+      } else {
+        ctx.moveTo(-35 * scale, 0); ctx.lineTo(-20 * scale, -5 * scale); ctx.lineTo(-20 * scale, 5 * scale);
+      }
+      ctx.fill();
+      ctx.fillStyle = '#FDCB6E';
+      ctx.beginPath();
+      ctx.ellipse(15 * scale, 10 * scale, 15 * scale, 25 * scale, -Math.PI / 6, 0, Math.PI * 2); ctx.fill();
+      if (isHappy) {
+        ctx.fillStyle = '#FF4757'; ctx.font = `${30 * scale}px sans-serif`;
+        ctx.fillText('❤', -15 * scale, -50 * scale);
+      }
+      ctx.restore();
+    }
+
+    function drawWand(ctx, x, y, scale) {
+      ctx.save(); ctx.translate(x, y);
+      ctx.fillStyle = '#D4A373'; ctx.fillRect(-5 * scale, -60 * scale, 10 * scale, 80 * scale);
+      ctx.fillStyle = '#FFE066'; ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        ctx.lineTo(Math.cos((18 + i * 72) * Math.PI / 180) * 20 * scale, -60 * scale - Math.sin((18 + i * 72) * Math.PI / 180) * 20 * scale);
+        ctx.lineTo(Math.cos((54 + i * 72) * Math.PI / 180) * 8 * scale, -60 * scale - Math.sin((54 + i * 72) * Math.PI / 180) * 8 * scale);
+      }
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+
+    function drawDonut(ctx, x, y, radius, level, angle) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+      ctx.lineWidth = radius * 0.5; ctx.strokeStyle = '#E8C88B';
+      ctx.beginPath(); ctx.arc(0, 0, radius * 0.7, 0, Math.PI * 2); ctx.stroke();
+      if (level >= 1) {
+        ctx.lineWidth = radius * 0.55; ctx.strokeStyle = '#5C3A21'; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(0, 0, radius * 0.7, Math.PI, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#5C3A21'; ctx.beginPath();
+        ctx.arc(-radius * 0.7, 0, radius * 0.27, 0, Math.PI);
+        ctx.arc(radius * 0.7, 0, radius * 0.27, 0, Math.PI); ctx.fill();
+      }
+      if (level >= 2) {
+        const drawStrawberry = (sx, sy, r) => {
+          ctx.save(); ctx.translate(sx, sy); ctx.rotate(r);
+          ctx.fillStyle = '#FF4757'; ctx.beginPath();
+          ctx.moveTo(0, -radius*0.1); ctx.quadraticCurveTo(radius*0.15, -radius*0.1, radius*0.15, radius*0.05);
+          ctx.lineTo(0, radius*0.2); ctx.lineTo(-radius*0.15, radius*0.05);
+          ctx.quadraticCurveTo(-radius*0.15, -radius*0.1, 0, -radius*0.1); ctx.fill();
+          ctx.fillStyle = '#2ED573'; ctx.beginPath();
+          ctx.arc(0, -radius*0.1, radius*0.05, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        };
+        drawStrawberry(-radius*0.4, -radius*0.4, -0.5);
+        drawStrawberry(radius*0.4, -radius*0.4, 0.5);
+        drawStrawberry(0, -radius*0.6, 0);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = radius * 0.1;
+      ctx.beginPath(); ctx.arc(0, 0, radius * 0.7, Math.PI * 1.2, Math.PI * 1.6); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBullet(ctx, x, y, type, scale) {
+      ctx.save(); ctx.translate(x, y);
+      if (type === 'choco') {
+        ctx.fillStyle = '#5C3A21'; ctx.beginPath(); ctx.arc(0, 0, 12 * scale, 0, Math.PI * 2); ctx.fill();
+      } else if (type === 'strawberry') {
+        ctx.fillStyle = '#FF4757'; ctx.beginPath(); ctx.arc(0, 0, 14 * scale, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#2ED573'; ctx.beginPath(); ctx.arc(0, -12 * scale, 5 * scale, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 起動
+    requestAnimationFrame(updateAndDraw);
+  </script>
+</body>
+</html>

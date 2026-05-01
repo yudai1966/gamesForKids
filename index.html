@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>キッズ・ゲームセンター</title>
+    <!-- Tailwind CSSの読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            /* ポップな水玉模様の背景 */
+            background-color: #fffbeb;
+            background-image: radial-gradient(#fde68a 2px, transparent 2px);
+            background-size: 30px 30px;
+            font-family: 'Hiragino Maru Gothic Pro', 'Zen Maru Gothic', 'Meiryo', sans-serif;
+            touch-action: manipulation;
+        }
+        .game-card {
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .game-card:active {
+            transform: scale(0.95) translateY(4px);
+            box-shadow: none !important;
+        }
+        /* ふわふわ浮くアニメーション */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 pb-24">
+
+    <div class="max-w-4xl mx-auto">
+        <!-- ヘッダー -->
+        <header class="text-center mb-10 mt-4 relative">
+            <div class="absolute -top-4 left-4 text-4xl animate-float" style="animation-delay: 0s;">🎈</div>
+            <div class="absolute -top-2 right-4 text-4xl animate-float" style="animation-delay: 1s;">🌟</div>
+            <h1 class="text-3xl md:text-5xl font-black text-amber-600 tracking-wider mb-3 drop-shadow-md border-4 border-white bg-white/80 inline-block px-8 py-3 rounded-full">
+                あそびのひろば
+            </h1>
+            <p class="text-amber-800 font-bold text-lg bg-white/80 inline-block px-6 py-1 rounded-full shadow-sm">
+                すきなゲームをえらんでね！👆
+            </p>
+        </header>
+
+        <!-- ゲームリスト（グリッド配置） -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
+
+            <!-- ゲーム1：太鼓 -->
+            <a href="taiko2026.html" class="game-card block bg-orange-50 rounded-3xl p-6 border-4 border-orange-300 shadow-[0_8px_0_#fdba74] text-center">
+                <div class="text-7xl mb-4 drop-shadow-md">🥁</div>
+                <h2 class="text-2xl font-bold text-orange-800 mb-2">太鼓のゲーム</h2>
+                <p class="text-orange-600 font-medium">リズムにあわせて ドンカッ！</p>
+            </a>
+
+            <!-- ゲーム2：雨よけ -->
+            <a href="ameyoke.html" class="game-card block bg-blue-50 rounded-3xl p-6 border-4 border-blue-300 shadow-[0_8px_0_#93c5fd] text-center">
+                <div class="text-7xl mb-4 drop-shadow-md">☔</div>
+                <h2 class="text-2xl font-bold text-blue-800 mb-2">雨よけゲーム</h2>
+                <p class="text-blue-600 font-medium">あめに ぬれないように にげろ！</p>
+            </a>
+
+            <!-- ゲーム3：ブロック崩し -->
+            <a href="blockKuzushi2025.html" class="game-card block bg-purple-50 rounded-3xl p-6 border-4 border-purple-300 shadow-[0_8px_0_#c4b5fd] text-center">
+                <div class="text-7xl mb-4 drop-shadow-md">🧱</div>
+                <h2 class="text-2xl font-bold text-purple-800 mb-2">ブロック崩し</h2>
+                <p class="text-purple-600 font-medium">ボールを はじいて こわそう！</p>
+            </a>
+
+            <!-- ゲーム4：ケーキやさん -->
+            <a href="cakeShop.html" class="game-card block bg-pink-50 rounded-3xl p-6 border-4 border-pink-300 shadow-[0_8px_0_#f9a8d4] text-center">
+                <div class="text-7xl mb-4 drop-shadow-md">🍰</div>
+                <h2 class="text-2xl font-bold text-pink-800 mb-2">かわいいケーキやさん</h2>
+                <p class="text-pink-600 font-medium">おいしいケーキを つくってね</p>
+            </a>
+
+            <!-- ゲーム5：空飛ぶドーナツ -->
+            <a href="donutGame.html" class="game-card block bg-cyan-50 rounded-3xl p-6 border-4 border-cyan-300 shadow-[0_8px_0_#67e8f9] text-center">
+                <div class="text-7xl mb-4 drop-shadow-md">🍩</div>
+                <h2 class="text-2xl font-bold text-cyan-800 mb-2">空飛ぶドーナツ</h2>
+                <p class="text-cyan-600 font-medium">まほうの トッピング！</p>
+            </a>
+
+            <!-- ゲーム6：お片付け -->
+            <a href="katazuke2025.html" class="game-card block bg-lime-50 rounded-3xl p-6 border-4 border-lime-300 shadow-[0_8px_0_#bef264] text-center">
+                <div class="text-7xl mb-4 drop-shadow-md">📦</div>
+                <h2 class="text-2xl font-bold text-lime-800 mb-2">お片付けゲーム</h2>
+                <p class="text-lime-600 font-medium">おもちゃを おかたづけ しよう</p>
+            </a>
+
+            <!-- ゲーム7：おみくじ -->
+            <a href="osaruOmikuji.html" class="game-card block bg-red-50 rounded-3xl p-6 border-4 border-red-300 shadow-[0_8px_0_#fca5a5] text-center">
+                <div class="text-7xl mb-4 drop-shadow-md">🐒</div>
+                <h2 class="text-2xl font-bold text-red-800 mb-2">おさるのおみくじ</h2>
+                <p class="text-red-600 font-medium">きょうの うんせいは なにかな？</p>
+            </a>
+
+            <!-- ゲーム8：楽器の音当て -->
+            <a href="otoate2026.html" class="game-card block bg-indigo-50 rounded-3xl p-6 border-4 border-indigo-300 shadow-[0_8px_0_#a5b4fc] text-center">
+                <div class="text-7xl mb-4 drop-shadow-md">🎵</div>
+                <h2 class="text-2xl font-bold text-indigo-800 mb-2">楽器の音当てゲーム</h2>
+                <p class="text-indigo-600 font-medium">どの がっきの おと かな？</p>
+            </a>
+
+             <!-- ゲーム9：餌やりバトル (おまけの横長サイズ) -->
+             <a href="pondBattle2025.html" class="game-card block bg-teal-50 rounded-3xl p-6 border-4 border-teal-300 shadow-[0_8px_0_#5eead4] text-center md:col-span-2">
+                <div class="text-7xl mb-4 drop-shadow-md">🛶</div>
+                <h2 class="text-2xl font-bold text-teal-800 mb-2">ボートde餌やりバトル</h2>
+                <p class="text-teal-600 font-medium">コイに エサを あげよう！ カメもいるよ🐢</p>
+            </a>
+
+        </div>
+    </div>
+
+</body>
+</html>
